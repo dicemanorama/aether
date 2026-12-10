@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id), art=$('art'), stars=$('stars'), ctx=stars.getContext('2d'), state={mode:0,seed:Math.random()*1000,palette:0,zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,time:0,intensity:1,speed:.8,quality:'auto'}, modes=[['Fractalverse','Infinite geometry, bending at your fingertips.'],['Liquid Light','Flowing currents of luminous color.'],['Gravity Garden','A galaxy that gravitates toward your touch.']];
+const $=id=>document.getElementById(id), art=$('art'), stars=$('stars'), ctx=stars.getContext('2d'), state={mode:0,seed:Math.random()*1000,palette:0,zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,time:0,intensity:1,speed:.8,quality:'auto'}, modes=[['Fractalverse','Infinite geometry, bending at your fingertips.'],['Liquid Light','Flowing currents of luminous color.'],['Gravity Garden','A galaxy that gravitates toward your touch.']];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const params=new URLSearchParams(location.search);
 for(const [key,min,max] of [['mode',0,2],['seed',0,1000],['palette',0,3],['zoom',.3,12],['angle',-100,100],['intensity',0,2],['speed',0,2]])if(params.has(key)&&Number.isFinite(Number(params.get(key))))state[key]=clamp(Number(params.get(key)),min,max);
@@ -12,7 +12,7 @@ const vert='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const frag=`
 precision highp float;
 uniform vec2 res,focus,pan;
-uniform float t,seed,zoom,angle,energy,intensity,bass,mid,treble;
+uniform float t,seed,zoom,angle,energy,intensity,bass,mid,treble,touchAge;
 uniform int mode,palette;
 vec3 colors(float x){
  if(palette==1)return .52+.48*cos(6.283*(x+vec3(.1,.25,.55)));
@@ -25,7 +25,10 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
  vec2 uv=gl_FragCoord.xy/res;vec2 p=(gl_FragCoord.xy-.5*res)/min(res.x,res.y);
  vec2 f=(focus-.5)*res/min(res.x,res.y);float d=length(p-f);
- p+=(p-f)*exp(-d*d*12.)*energy*.42*sin(d*17.-t*3.);
+ vec2 delta=p-f;float local=exp(-d*d*8.);
+ float shock=sin(d*24.-touchAge*15.)*exp(-pow((d-touchAge*.65)*5.,2.));
+ p+=delta*energy*local*(1.25*shock-.42);
+ p+=vec2(-delta.y,delta.x)*energy*local*.85*sin(d*7.+touchAge*3.);
  p=rot(angle+t*.035)*(p*2.5/zoom)+pan;
  float beat=bass*intensity;vec3 col=vec3(.008,.012,.025);
  if(mode==0){
@@ -44,13 +47,14 @@ void main(){
  }else{
  float r=length(p);float theta=atan(p.y,p.x);float arms=.5+.5*sin(theta*3.+r*6.-t*.15);float haze=exp(-r*1.8)*pow(arms,3.);col+=colors(r*.14+seed*.01)*haze*.22;vec2 grid=p*90.;float star=hash(floor(grid));float dotv=exp(-length(fract(grid)-.5)*34.);col+=vec3(.35,.55,.65)*step(.986,star)*dotv;
  }
- float ring=exp(-pow((d-.17-energy*.27)*35.,2.))*energy*.35;
+ float ring=exp(-pow((d-touchAge*.65-.02)*24.,2.))*energy*.68;
+ ring+=exp(-d*d*26.)*energy*.20;
  col+=colors(.05+seed*.01)*ring;
  col*=1.+beat*.14;col*=1.-.19*length(uv-.5);
  gl_FragColor=vec4(clamp(col,0.,1.),1.);
 }`;
 let program,uniforms={};function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
-if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(program,'p');gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(p);for(const name of ['res','focus','pan','t','seed','zoom','angle','energy','intensity','bass','mid','treble','mode','palette'])uniforms[name]=gl.getUniformLocation(program,name);}catch(e){console.error(e);program=null;notice('GPU unavailable · using compatibility rendering.');}}else{notice('GPU unavailable · using compatibility rendering.')}
+if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(program,'p');gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(p);for(const name of ['res','focus','pan','t','seed','zoom','angle','energy','intensity','bass','mid','treble','touchAge','mode','palette'])uniforms[name]=gl.getUniformLocation(program,name);}catch(e){console.error(e);program=null;notice('GPU unavailable · using compatibility rendering.');}}else{notice('GPU unavailable · using compatibility rendering.')}
 let scale=.82, particles=[],randomState=1234;
 function rand(){randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/4294967296}
 function initParticles(){randomState=(state.seed*100000)>>>0;particles=Array.from({length:Math.min(program?2200:1000,Math.max(500,Math.floor(innerWidth*2.3)))},()=>{const r=Math.pow(rand(),.62)*.65+.015,a=rand()*Math.PI*2,k=.48+rand()*.7;return {x:Math.cos(a)*r,y:Math.sin(a)*r,vx:-Math.sin(a)*k*.095,vy:Math.cos(a)*k*.095,h:rand(),size:.5+rand()*1.5}})}
@@ -73,12 +77,21 @@ function audioFrame(){if(analyser&&audioMode!=='ambient'){analyser.getByteFreque
 const pointers=new Map();let gesture=null,lastTone=0;
 function point(e){const r=art.getBoundingClientRect();return [(e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height]}
 function pair(){const [a,b]=[...pointers.values()];return {dist:Math.hypot((a[0]-b[0])*innerWidth,(a[1]-b[1])*innerHeight),angle:Math.atan2((a[1]-b[1])*innerHeight,(a[0]-b[0])*innerWidth)}}
-art.onpointerdown=e=>{art.setPointerCapture(e.pointerId);let p=point(e);pointers.set(e.pointerId,p);state.focus=p;state.energy=1;playTone(p[0],p[1]);if(pointers.size===2)gesture=pair();draw(0)};
-art.onpointermove=e=>{if(!pointers.has(e.pointerId))return;const p=point(e),old=pointers.get(e.pointerId);pointers.set(e.pointerId,p);state.focus=p;state.energy=.95;if(pointers.size===2){const g=pair();if(gesture&&gesture.dist>2){state.zoom=clamp(state.zoom*g.dist/gesture.dist,.3,12);let delta=g.angle-gesture.angle;state.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))}gesture=g}else if(pointers.size===1&&state.mode!==2){state.pan[0]=clamp(state.pan[0]-(p[0]-old[0])*1.4/state.zoom,-10,10);state.pan[1]=clamp(state.pan[1]-(p[1]-old[1])*1.4/state.zoom,-10,10)}if(performance.now()-lastTone>180){playTone(p[0],p[1]);lastTone=performance.now()}draw(0)};
+art.onpointerdown=e=>{art.setPointerCapture(e.pointerId);let p=point(e);pointers.set(e.pointerId,p);state.focus=p;state.energy=1.45;state.touchAge=0;if(state.mode===2)particleImpulse(p);playTone(p[0],p[1]);if(pointers.size===2)gesture=pair();draw(0)};
+art.onpointermove=e=>{if(!pointers.has(e.pointerId))return;const p=point(e),old=pointers.get(e.pointerId);pointers.set(e.pointerId,p);state.focus=p;state.energy=Math.min(1.6,1.15+Math.hypot(p[0]-old[0],p[1]-old[1])*16);state.touchAge=Math.min(state.touchAge,.16);if(pointers.size===2){const g=pair();if(gesture&&gesture.dist>2){state.zoom=clamp(state.zoom*g.dist/gesture.dist,.3,12);let delta=g.angle-gesture.angle;state.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))}gesture=g}else if(pointers.size===1&&state.mode!==2){state.pan[0]=clamp(state.pan[0]-(p[0]-old[0])*1.4/state.zoom,-10,10);state.pan[1]=clamp(state.pan[1]-(p[1]-old[1])*1.4/state.zoom,-10,10)}if(performance.now()-lastTone>180){playTone(p[0],p[1]);lastTone=performance.now()}draw(0)};
 function release(e){pointers.delete(e.pointerId);gesture=pointers.size===2?pair():null}art.onpointerup=release;art.onpointercancel=release;art.onlostpointercapture=release;
 art.addEventListener('wheel',e=>{e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.001),.3,12);draw(0)},{passive:false});
-art.onkeydown=e=>{const moves={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]};if(moves[e.key]){e.preventDefault();state.pan[0]+=moves[e.key][0];state.pan[1]+=moves[e.key][1];state.focus=[clamp(state.focus[0]+moves[e.key][0],0,1),clamp(state.focus[1]+moves[e.key][1],0,1)];state.energy=1;draw(0)}else if(['+','=','-'].includes(e.key)){e.preventDefault();state.zoom=clamp(state.zoom*(e.key==='-'?.85:1.18),.3,12);draw(0)}};
-function drawParticles(dt){const w=stars.width,h=stars.height,m=Math.min(w,h);ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.scale(1,-1);ctx.rotate(state.angle);ctx.translate(-state.pan[0]*m/2,-state.pan[1]*m/2);const fx=(state.focus[0]-.5)*w/m/state.zoom,fy=(state.focus[1]-.5)*h/m/state.zoom,cs=Math.cos(state.angle),sn=Math.sin(state.angle),tx=fx*cs+fy*sn+state.pan[0]/2,ty=-fx*sn+fy*cs+state.pan[1]/2;const palettes=[[174,22],[274,198],[145,180],[28,51]],hues=palettes[state.palette];ctx.globalCompositeOperation='lighter';for(const p of particles){if(dt){const r=Math.hypot(p.x,p.y),k=.012/(.065+r*r);p.vx-=p.x*k*dt;p.vy-=p.y*k*dt;if(pointers.size){const dx=tx-p.x,dy=ty-p.y;const pull=.13/(.055+dx*dx+dy*dy);p.vx+=dx*pull*dt;p.vy+=dy*pull*dt}p.vx*=Math.pow(.997,dt*60);p.vy*=Math.pow(.997,dt*60);p.x+=p.vx*dt;p.y+=p.vy*dt;if(r>1.5){p.x*=.35;p.y*=.35;p.vx*=.3;p.vy*=.3}}const magn=m*state.zoom*(1+bands[0]*.16*state.intensity);const x=p.x*magn,y=p.y*magn;ctx.strokeStyle='hsla('+hues[p.h>.5?0:1]+',90%,72%,'+(.2+p.h*.5)+')';ctx.lineWidth=p.size*(1+bands[2]*state.intensity);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.vx*magn*.045,y-p.vy*magn*.045);ctx.stroke()}ctx.restore()}
+art.onkeydown=e=>{const moves={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]};if(moves[e.key]){e.preventDefault();state.pan[0]+=moves[e.key][0];state.pan[1]+=moves[e.key][1];state.focus=[clamp(state.focus[0]+moves[e.key][0],0,1),clamp(state.focus[1]+moves[e.key][1],0,1)];state.energy=1.45;state.touchAge=0;draw(0)}else if(['+','=','-'].includes(e.key)){e.preventDefault();state.zoom=clamp(state.zoom*(e.key==='-'?.85:1.18),.3,12);draw(0)}};
+function particleTarget(focus){
+ const w=stars.width,h=stars.height,m=Math.min(w,h),mag=m*state.zoom*(1+bands[0]*.16*state.intensity);
+ const fx=(focus[0]-.5)*w/mag,fy=(focus[1]-.5)*h/mag,cs=Math.cos(state.angle),sn=Math.sin(state.angle);
+ return [fx*cs+fy*sn+state.pan[0]*m/(2*mag),-fx*sn+fy*cs+state.pan[1]*m/(2*mag)];
+}
+function particleImpulse(focus){
+ const [tx,ty]=particleTarget(focus);
+ for(const p of particles){const dx=p.x-tx,dy=p.y-ty,r=Math.hypot(dx,dy),push=.34*Math.exp(-r*r*9)/(r+.12);p.vx+=dx*push;p.vy+=dy*push}
+}
+function drawParticles(dt){const w=stars.width,h=stars.height,m=Math.min(w,h);ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);ctx.scale(1,-1);ctx.rotate(state.angle);ctx.translate(-state.pan[0]*m/2,-state.pan[1]*m/2);const [tx,ty]=particleTarget(state.focus);const palettes=[[174,22],[274,198],[145,180],[28,51]],hues=palettes[state.palette];ctx.globalCompositeOperation='lighter';for(const p of particles){if(dt){const r=Math.hypot(p.x,p.y),k=.012/(.065+r*r);p.vx-=p.x*k*dt;p.vy-=p.y*k*dt;if(pointers.size){const dx=tx-p.x,dy=ty-p.y;const pull=.65/(.045+dx*dx+dy*dy);p.vx+=(dx*pull-dy*pull*.32)*dt;p.vy+=(dy*pull+dx*pull*.32)*dt}p.vx*=Math.pow(.997,dt*60);p.vy*=Math.pow(.997,dt*60);p.x+=p.vx*dt;p.y+=p.vy*dt;if(r>1.5){p.x*=.35;p.y*=.35;p.vx*=.3;p.vy*=.3}}const magn=m*state.zoom*(1+bands[0]*.16*state.intensity);const x=p.x*magn,y=p.y*magn;ctx.strokeStyle='hsla('+hues[p.h>.5?0:1]+',90%,72%,'+(.2+p.h*.5)+')';ctx.lineWidth=p.size*(1+bands[2]*state.intensity);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.vx*magn*.045,y-p.vy*magn*.045);ctx.stroke()}ctx.restore();if(state.energy>.02){ctx.save();ctx.globalCompositeOperation='lighter';const x=state.focus[0]*w,y=(1-state.focus[1])*h,r=(.02+state.touchAge*.65)*m;ctx.strokeStyle='rgba(126,240,225,'+Math.min(.65,state.energy*.42)+')';ctx.lineWidth=Math.max(1,m*.003);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.restore()}}
 const cpuCanvas=document.createElement('canvas'),cpu=cpuCanvas.getContext('2d');let cpuLast=0;
 function drawCPU(dt){
  const now=performance.now();if(dt&&now-cpuLast<70)return;cpuLast=now;
@@ -92,7 +105,7 @@ function drawCPU(dt){
  let o=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    let px=(x-w/2)/m,py=(h/2-y)/m,dx=px-fx,dy=py-fy,d2=dx*dx+dy*dy,d=Math.sqrt(d2);
-   const warp=Math.exp(-d2*12)*state.energy*.42*Math.sin(d*17-t*3);px+=dx*warp;py+=dy*warp;
+   const local=Math.exp(-d2*8),shock=Math.sin(d*24-state.touchAge*15)*Math.exp(-Math.pow((d-state.touchAge*.65)*5,2)),warp=state.energy*local*(1.25*shock-.42),swirl=state.energy*local*.85*Math.sin(d*7+state.touchAge*3);px+=dx*warp-dy*swirl;py+=dy*warp+dx*swirl;
    let qx=(px*cs+py*sn)*2.5/state.zoom+state.pan[0],qy=(-px*sn+py*cs)*2.5/state.zoom+state.pan[1],v,amp;
    if(state.mode===0){
      let zx=qx,zy=qy,iter=0,trap=20,mag=0;
@@ -104,22 +117,24 @@ function drawCPU(dt){
      const wave=Math.sin(qx*5+qy*3+t*.2)+Math.sin(Math.hypot(qx,qy)*9-t*.4);
      const veins=Math.pow(.5+.5*Math.cos(wave*4+t*.2),9);v=wave*.14+phase*.08+bands[2]*.18;amp=.2+.8*veins;
    }
-   const ring=Math.exp(-Math.pow((d-.17-state.energy*.27)*35,2))*state.energy*.35;
+   const ring=(Math.exp(-Math.pow((d-state.touchAge*.65-.02)*24,2))*.68+Math.exp(-d2*26)*.20)*state.energy;
    amp=(amp+ring)*(1+bands[0]*state.intensity*.14);
    for(let j=0;j<3;j++)pixels[o++]=Math.min(255,5+255*amp*(.51+.49*Math.cos(6.283*(v+pal[j]))));pixels[o++]=255;
  }
  cpu.putImageData(image,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(cpuCanvas,0,0,vw,vh);
 }
-function draw(dt){if(program){gl.useProgram(program);const values={t:state.time,seed:state.seed,zoom:state.zoom,angle:state.angle,energy:state.energy,intensity:state.intensity,bass:bands[0],mid:bands[1],treble:bands[2]};for(const [k,v]of Object.entries(values))gl.uniform1f(uniforms[k],v);gl.uniform2f(uniforms.res,art.width,art.height);gl.uniform2fv(uniforms.pan,state.pan);gl.uniform2fv(uniforms.focus,state.focus);gl.uniform1i(uniforms.mode,state.mode);gl.uniform1i(uniforms.palette,state.palette);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(state.mode===2)drawParticles(dt);else if(!program)drawCPU(dt)}
+function draw(dt){if(program){gl.useProgram(program);const values={t:state.time,seed:state.seed,zoom:state.zoom,angle:state.angle,energy:state.energy,touchAge:state.touchAge,intensity:state.intensity,bass:bands[0],mid:bands[1],treble:bands[2]};for(const [k,v]of Object.entries(values))gl.uniform1f(uniforms[k],v);gl.uniform2f(uniforms.res,art.width,art.height);gl.uniform2fv(uniforms.pan,state.pan);gl.uniform2fv(uniforms.focus,state.focus);gl.uniform1i(uniforms.mode,state.mode);gl.uniform1i(uniforms.palette,state.palette);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(state.mode===2)drawParticles(dt);else if(!program)drawCPU(dt)}
 let last=performance.now(),frames=0,windowStart=last,qualityStreak=0;
-function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;if(!state.paused){state.time+=dt*state.speed;state.energy*=Math.pow(.94,dt*60);if(pointers.size)state.energy=Math.max(state.energy,.65);audioFrame();draw(dt*state.speed)}frames++;if(now-windowStart>2200){let fps=frames*1000/(now-windowStart);$('fps').textContent=state.paused?'— FPS':Math.round(fps)+' FPS';if(!state.paused&&state.quality==='auto'){if(fps<34&&scale>.45){scale=Math.max(.45,scale-.13);resize();qualityStreak=0}else if(fps>55&&scale<1){if(++qualityStreak>=3){scale=Math.min(1,scale+.08);resize();qualityStreak=0}}else qualityStreak=0}frames=0;windowStart=now}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;if(!state.paused){state.time+=dt*state.speed;state.touchAge=Math.min(2,state.touchAge+dt);state.energy*=Math.exp(-dt*2.6);if(pointers.size){state.energy=Math.max(state.energy,.92);if(state.touchAge>.65)state.touchAge=.10;}audioFrame();draw(dt*state.speed)}frames++;if(now-windowStart>2200){let fps=frames*1000/(now-windowStart);$('fps').textContent=state.paused?'— FPS':Math.round(fps)+' FPS';if(!state.paused&&state.quality==='auto'){if(fps<34&&scale>.45){scale=Math.max(.45,scale-.13);resize();qualityStreak=0}else if(fps>55&&scale<1){if(++qualityStreak>=3){scale=Math.min(1,scale+.08);resize();qualityStreak=0}}else qualityStreak=0}frames=0;windowStart=now}}
 $('pause').onclick=()=>{state.paused=!state.paused;pauseUI()};function pauseUI(){$('pause').textContent=state.paused?'▶':'Ⅱ';$('pause').setAttribute('aria-label',state.paused?'Resume animation':'Pause animation');audioStatus()}
 for(const k of ['intensity','speed','palette','quality'])$(k).oninput=()=>{state[k]=k==='quality'?$(k).value:Number($(k).value);if(k==='quality')resize();draw(0)};
-$('reset').onclick=()=>{Object.assign(state,{zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0});initParticles();draw(0)};
-$('mutate').onclick=()=>{state.seed=Math.random()*1000;state.energy=1;initParticles();draw(0);notice('A new universe is born.')};
+$('reset').onclick=()=>{Object.assign(state,{zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0});initParticles();draw(0)};
+function regenerate(){state.seed=Math.random()*1000;state.energy=1.15;state.touchAge=0;initParticles();draw(0);notice('A new universe is born.')}
+$('mutate').onclick=regenerate;$('topSeed').onclick=regenerate;
 $('capture').onclick=()=>{const snap=document.createElement('canvas');snap.width=art.width;snap.height=art.height;const c=snap.getContext('2d');c.fillStyle='#080b11';c.fillRect(0,0,snap.width,snap.height);if(program)c.drawImage(art,0,0);if(state.mode===2||!program)c.drawImage(stars,0,0);snap.toBlob(blob=>{if(!blob){notice('Unable to save this image.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='aether-'+Math.round(state.seed*1000)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)},'image/png')};
 $('share').onclick=async()=>{const u=new URL(location.href);u.search='';for(const k of ['mode','palette','seed','zoom','angle','intensity','speed'])u.searchParams.set(k,Number(state[k].toFixed(5)));u.searchParams.set('x',state.pan[0].toFixed(5));u.searchParams.set('y',state.pan[1].toFixed(5));try{await navigator.clipboard.writeText(u.href);notice('Universe link copied.')}catch{prompt('Copy your universe link:',u.href)}};
-$('hide').onclick=()=>{$('panel').hidden=true;$('show').hidden=false};$('show').onclick=()=>{$('panel').hidden=false;$('show').hidden=true};$('help').onclick=()=>$('guide').showModal();$('closeHelp').onclick=()=>$('guide').close();
+function setControlsVisible(visible){$('panel').hidden=!visible;$('show').hidden=visible;$('hide').setAttribute('aria-expanded',String(visible));$('hide').setAttribute('aria-label',visible?'Hide controls':'Show controls');$('hide').title=visible?'Hide controls':'Show controls';$('hide').textContent=visible?'◫':'▣'}
+$('hide').onclick=()=>setControlsVisible($('panel').hidden);$('show').onclick=()=>setControlsVisible(true);$('help').onclick=()=>$('guide').showModal();$('closeHelp').onclick=()=>$('guide').close();
 art.addEventListener('webglcontextlost',e=>{e.preventDefault();notice('Graphics context lost · using compatibility rendering.');program=null;selectMode(state.mode)});
 addEventListener('pagehide',()=>{stopMic();if(audioContext)audioContext.suspend()});
 initParticles();selectMode(state.mode);resize();pauseUI();requestAnimationFrame(frame);
