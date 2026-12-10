@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080b11"><meta name="description" content="Aether — an interactive universe of mathematics, sound and light.">
-<title>Aether · That SI Guy</title><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=3">
+<title>Aether · That SI Guy</title><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main id="universe" aria-label="Interactive generative art">
 <canvas id="art" aria-label="Interactive universe. Drag to distort, pinch or scroll to zoom. Keyboard arrow keys move the focal point." tabindex="0"></canvas>
 <canvas id="stars" aria-hidden="true" hidden></canvas>
 <div class="vignette"></div>
-<header><div class="brand"><span class="mark">✳︎</span><div><h1>AETHER<span>.</span></h1><p>MATHEMATICS · SOUND · LIGHT</p></div></div><div class="top-actions"><button id="topSeed" class="seed-action" title="Regenerate universe" aria-label="Regenerate seed"><span aria-hidden="true">↻</span><span class="seed-label">Seed</span></button><button id="hide" title="Hide controls" aria-label="Hide controls" aria-controls="panel" aria-expanded="true">◫</button><button id="help" aria-label="Help">?</button></div></header>
+<header><div class="brand"><span class="mark">✳︎</span><div><h1>AETHER<span>.</span></h1><p>MATHEMATICS · SOUND · LIGHT</p></div></div><div class="top-actions"><button id="topSeed" class="seed-action" title="Regenerate universe" aria-label="Regenerate seed"><span aria-hidden="true">↻</span><span class="seed-label">Seed</span></button><button id="help" aria-label="Help">?</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="panel" aria-label="Visual controls">
-<div class="modeinfo"><div><div class="eyebrow"><span class="live-dot"></span> <span id="status">AMBIENT</span> <span class="sep">/</span> <span id="fps">-- FPS</span></div><h2 id="modeTitle">Fractalverse</h2><p id="modeDesc">Infinite geometry, bending at your fingertips.</p></div><button id="pause" aria-label="Pause animation" title="Pause animation">Ⅱ</button></div>
+<button id="hide" class="drawer-toggle" aria-controls="panel">Hide Controls <span aria-hidden="true">⌄</span></button>
+<div class="modeinfo"><div><div class="eyebrow"><span class="live-dot"></span> <span id="status">AMBIENT</span> <span class="sep">/</span> <span id="fps">-- FPS</span></div><h2 id="modeTitle">Fractalverse</h2><p id="modeDesc">Sculpt infinite geometry with your fingertips.</p></div><button id="pause" aria-label="Pause animation" title="Pause animation">Ⅱ</button></div>
 <nav id="modes" aria-label="Visual modes">
 <button data-mode="0" aria-pressed="true"><span>◈</span> Fractal</button><button data-mode="1" aria-pressed="false"><span>≋</span> Liquid</button><button data-mode="2" aria-pressed="false"><span>✧</span> Gravity</button>
 </nav>
@@ -22,7 +23,7 @@
 <details><summary>Fine tune</summary><div class="settings"><label>Intensity <input id="intensity" type="range" min="0" max="2" step=".05" value="1"></label><label>Motion <input id="speed" type="range" min="0" max="2" step=".05" value=".8"></label><label>Palette <select id="palette"><option value="0">Ember / Aether</option><option value="1">Nebula</option><option value="2">Bioluminescent</option><option value="3">Solar</option></select></label><label>Render quality <select id="quality"><option value="auto">Adaptive</option><option value="low">Eco</option><option value="high">High</option></select></label><button id="reset">Reset view</button></div></details>
 <footer><span>Drag to explore · pinch to zoom</span><a href="https://thatsiguy.net" target="_blank" rel="noopener">THAT SI GUY ↗</a></footer>
 </section>
-<button id="show" hidden>✳︎ AETHER · Show controls</button>
-<dialog id="guide"><h2>Welcome to Aether.</h2><p>There is no right way to explore.</p><ul><li>Tap to send a shockwave. Hold to draw energy into your touch. Drag to swirl and bend the field.</li><li>Pinch, scroll or use + / − to zoom. Two fingers rotate.</li><li>Enable Mic to react to surrounding sounds, or load a music file.</li><li>Enable Touch to play soft synthesized notes as you explore.</li><li>Seed creates a new variation. Share copies its settings. Save captures the current artwork.</li></ul><p>Audio is processed locally. Nothing is recorded or uploaded. Animations may be intense; pause or lower Motion at any time.</p><button id="closeHelp">Enter the universe</button></dialog>
-</main><script src="app.js?v=3" defer></script>
+<button id="show" aria-controls="panel" aria-expanded="false" hidden>Show Controls <span aria-hidden="true">⌃</span></button>
+<dialog id="guide"><h2>Welcome to Aether.</h2><p>There is no right way to explore.</p><ul><li>Tap to reshape Fractal or stamp a vortex into Liquid. Hold to evolve the shape or strengthen the current; drag to sculpt and swirl. Changes persist until Seed or Reset view. Gravity responds with particle motion.</li><li>Pinch, scroll or use + / − to zoom. Two fingers rotate.</li><li>Enable Mic to react to surrounding sounds, or load a music file.</li><li>Enable Touch to play soft synthesized notes as you explore.</li><li>Seed creates a new variation. Share copies its settings. Save captures the current artwork.</li></ul><p>Audio is processed locally. Nothing is recorded or uploaded. Animations may be intense; pause or lower Motion at any time.</p><button id="closeHelp">Enter the universe</button></dialog>
+</main><script src="app.js?v=4" defer></script>
 </body></html>

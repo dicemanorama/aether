@@ -1,9 +1,20 @@
 'use strict';
-const $=id=>document.getElementById(id), art=$('art'), stars=$('stars'), ctx=stars.getContext('2d'), state={mode:0,seed:Math.random()*1000,palette:0,zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,time:0,intensity:1,speed:.8,quality:'auto'}, modes=[['Fractalverse','Infinite geometry, bending at your fingertips.'],['Liquid Light','Flowing currents of luminous color.'],['Gravity Garden','A galaxy that gravitates toward your touch.']];
+const $=id=>document.getElementById(id), art=$('art'), stars=$('stars'), ctx=stars.getContext('2d'), state={mode:0,seed:Math.random()*1000,palette:0,zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,time:0,intensity:1,speed:.8,quality:'auto'}, modes=[['Fractalverse','Sculpt infinite geometry with your fingertips.'],['Liquid Light','Leave swirling currents of luminous color.'],['Gravity Garden','A galaxy that gravitates toward your touch.']];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// A gesture alters the actual shape/flow, not merely the transient touch ripple.
+const shape=[0,0], shapeTarget=[0,0], vortices=new Float32Array(16);
+let flow=0, turn=0, vortexCursor=0, activeVortex=-1, lastStamp=null, touchHeld=0;
 const params=new URLSearchParams(location.search);
 for(const [key,min,max] of [['mode',0,2],['seed',0,1000],['palette',0,3],['zoom',.3,12],['angle',-100,100],['intensity',0,2],['speed',0,2]])if(params.has(key)&&Number.isFinite(Number(params.get(key))))state[key]=clamp(Number(params.get(key)),min,max);
 state.mode=Math.round(state.mode);state.palette=Math.round(state.palette);
+for(const [i,key] of ['shapeX','shapeY'].entries())if(params.has(key)&&Number.isFinite(Number(params.get(key))))shape[i]=shapeTarget[i]=clamp(Number(params.get(key)),-.2,.2);
+if(params.has('flow')&&Number.isFinite(Number(params.get('flow'))))flow=clamp(Number(params.get('flow')),-7,7);
+if(params.has('vortices')){
+ const values=params.get('vortices').split(',').map(Number);
+ if(values.length===16&&values.every(Number.isFinite)){
+  for(let i=0;i<16;i+=4){vortices[i]=clamp(values[i],-20,20);vortices[i+1]=clamp(values[i+1],-20,20);vortices[i+2]=clamp(values[i+2],-2.2,2.2);vortices[i+3]=clamp(values[i+3],.04,3)}
+ }
+}
 for(const [i,key] of ['x','y'].entries())if(params.has(key)&&Number.isFinite(Number(params.get(key))))state.pan[i]=clamp(Number(params.get(key)),-10,10);
 for(const key of ['intensity','speed','palette'])$(key).value=state[key];
 let timeout;function notice(msg){$('notice').textContent=msg;$('notice').classList.add('visible');clearTimeout(timeout);timeout=setTimeout(()=>$('notice').classList.remove('visible'),3300)}
@@ -11,7 +22,9 @@ const gl=art.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuff
 const vert='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const frag=`
 precision highp float;
-uniform vec2 res,focus,pan;
+uniform vec2 res,focus,pan,shape;
+uniform vec4 vortices[4];
+uniform float flow;
 uniform float t,seed,zoom,angle,energy,intensity,bass,mid,treble,touchAge;
 uniform int mode,palette;
 vec3 colors(float x){
@@ -32,7 +45,7 @@ void main(){
  p=rot(angle+t*.035)*(p*2.5/zoom)+pan;
  float beat=bass*intensity;vec3 col=vec3(.008,.012,.025);
  if(mode==0){
- vec2 z=p;float phase=seed*.012+t*.045;vec2 c=vec2(-.745+.07*sin(phase)+mid*.055,.13+.072*cos(phase*1.2)+beat*.035);
+ vec2 z=p;float phase=seed*.012+t*.012;vec2 c=vec2(-.745+.055*sin(phase)+mid*.055,.13+.055*cos(phase*1.2)+beat*.035)+shape;
  float iter=0.,trap=20.,escaped=0.;
  for(int i=0;i<100;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;trap=min(trap,abs(length(z)-.62));if(dot(z,z)>64.){iter=float(i)+1.-log2(log2(length(z)));escaped=1.;break;}iter=float(i);}
  float v=iter*.037;float glow=exp(-trap*18.);vec3 hue=colors(v+phase*.08+treble*.16);
@@ -40,7 +53,9 @@ void main(){
  else col+=colors(.58+phase*.1)*glow*.21;
  col+=hue*.2*pow(glow,3.)*(1.+beat*.5);
  }else if(mode==1){
- vec2 q=p;float w=.2+t*.2;float a=seed*.013;
+ vec2 q=p;
+ for(int j=0;j<4;j++){vec4 v=vortices[j];vec2 dv=q-v.xy;float radius=max(v.w,.04);float weight=1./(1.+dot(dv,dv)/(radius*radius));q+=vec2(-dv.y,dv.x)*v.z*weight;}
+ float w=.2+t*.12+flow;float a=seed*.013;
  for(int i=1;i<=6;i++){float k=float(i);q+=.57/k*vec2(sin(q.y*k*3.+w*k+a),cos(q.x*k*3.-w*(k+.15)+a));q=rot(.17+.04*mid)*q;}
  float wave=sin(q.x*5.+q.y*3.+w)+sin(length(q)*9.-w*2.);float veins=pow(.5+.5*cos(wave*4.+t*.2),9.);
  float volume=.5+.5*sin(q.x*2.+q.y*2.);col+=colors(wave*.14+a*.08+treble*.18)*(.16+veins*.75)*(.45+volume*.55);col+=colors(.6+volume*.3)*veins*.25*(1.+beat);
@@ -54,7 +69,7 @@ void main(){
  gl_FragColor=vec4(clamp(col,0.,1.),1.);
 }`;
 let program,uniforms={};function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
-if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(program,'p');gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(p);for(const name of ['res','focus','pan','t','seed','zoom','angle','energy','intensity','bass','mid','treble','touchAge','mode','palette'])uniforms[name]=gl.getUniformLocation(program,name);}catch(e){console.error(e);program=null;notice('GPU unavailable · using compatibility rendering.');}}else{notice('GPU unavailable · using compatibility rendering.')}
+if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(program,'p');gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(p);for(const name of ['res','focus','pan','t','seed','zoom','angle','energy','intensity','bass','mid','treble','touchAge','mode','palette','shape','flow','vortices[0]'])uniforms[name]=gl.getUniformLocation(program,name);}catch(e){console.error(e);program=null;notice('GPU unavailable · using compatibility rendering.');}}else{notice('GPU unavailable · using compatibility rendering.')}
 let scale=.82, particles=[],randomState=1234;
 function rand(){randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/4294967296}
 function initParticles(){randomState=(state.seed*100000)>>>0;particles=Array.from({length:Math.min(program?2200:1000,Math.max(500,Math.floor(innerWidth*2.3)))},()=>{const r=Math.pow(rand(),.62)*.65+.015,a=rand()*Math.PI*2,k=.48+rand()*.7;return {x:Math.cos(a)*r,y:Math.sin(a)*r,vx:-Math.sin(a)*k*.095,vy:Math.cos(a)*k*.095,h:rand(),size:.5+rand()*1.5}})}
@@ -75,13 +90,57 @@ $('tone').onclick=async()=>{try{if(!tone)await audioReady();tone=!tone;$('tone')
 function playTone(x,y){if(!tone||!audioContext)return;const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain(),notes=[0,2,4,7,9,12,14,16,19,21,24];osc.type='sine';osc.frequency.value=130.81*2**(notes[clamp(Math.floor(x*notes.length),0,notes.length-1)]/12);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.07+.025*(1-y),now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+.8);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.85)}
 function audioFrame(){if(analyser&&audioMode!=='ambient'){analyser.getByteFrequencyData(data);const bin=audioContext.sampleRate/analyser.fftSize;[[30,180],[180,2200],[2200,10500]].forEach(([lo,hi],i)=>{let sum=0,n=0;for(let j=Math.max(1,Math.floor(lo/bin));j<Math.min(data.length,Math.ceil(hi/bin));j++){sum+=data[j];n++}bands[i]=bands[i]*.8+(n?sum/n/255:0)*.2})}else for(let i=0;i<3;i++)bands[i]*=.94}
 const pointers=new Map();let gesture=null,lastTone=0;
+function clearSculpt(){shape.fill(0);shapeTarget.fill(0);vortices.fill(0);flow=0;turn=0;vortexCursor=0;activeVortex=-1;lastStamp=null;touchHeld=0}
+function worldPoint(p){
+ const m=Math.min(art.width,art.height),x=(p[0]-.5)*art.width/m*2.5/state.zoom,y=(p[1]-.5)*art.height/m*2.5/state.zoom;
+ const a=state.angle+state.time*.035,c=Math.cos(a),s=Math.sin(a);
+ return [x*c+y*s+state.pan[0],-x*s+y*c+state.pan[1]];
+}
+function fractalMorph(p,advance,immediate){
+ turn=(turn+advance)%(Math.PI*2);
+ // Bounded Julia constant changes keep touch-created structures in view.
+ shapeTarget[0]=clamp(.115*Math.cos(turn+(p[0]-.5)*2.4)+.055*(p[0]-.5)*2,-.18,.16);
+ shapeTarget[1]=clamp(.135*Math.sin(turn+(p[1]-.5)*2.4)+.045*(p[1]-.5)*2,-.17,.17);
+ const blend=immediate||state.paused?1:.42;
+ for(let i=0;i<2;i++)shape[i]+=(shapeTarget[i]-shape[i])*blend;
+}
+function stampVortex(p,direction,strength){
+ const [x,y]=worldPoint(p),i=(vortexCursor++%4)*4;
+ vortices[i]=x;vortices[i+1]=y;vortices[i+2]=direction*strength;vortices[i+3]=clamp(.82/state.zoom,.055,2.7);
+ activeVortex=i;lastStamp=p.slice();
+}
+function shiftFlow(amount){flow=((flow+amount+Math.PI*3)%(Math.PI*2))-Math.PI}
+function sculptStart(p){
+ touchHeld=0;
+ if(state.mode===0)fractalMorph(p,.83,false);
+ if(state.mode===1){const sign=vortexCursor%2?1:-1;stampVortex(p,sign,1.25);shiftFlow(sign*.48)}
+}
+function sculptDrag(p,old){
+ const dx=p[0]-old[0],dy=p[1]-old[1],dist=Math.hypot(dx,dy);
+ if(state.mode===0)fractalMorph(p,dist*6,false);
+ if(state.mode===1){
+  shiftFlow((dx-dy)*3.5);
+  if(!lastStamp||Math.hypot(p[0]-lastStamp[0],p[1]-lastStamp[1])>.085){
+   const sign=dx+dy>=0?1:-1;stampVortex(p,sign,clamp(1.15+dist*3,1.15,2.1));
+  }
+ }
+}
+function sculptFrame(dt){
+ if(state.mode===0){
+  if(pointers.size===1){touchHeld+=dt;if(touchHeld>.18)fractalMorph(state.focus,dt*.95,false)}
+  const ease=1-Math.exp(-dt*8);for(let i=0;i<2;i++)shape[i]+=(shapeTarget[i]-shape[i])*ease;
+ }else if(state.mode===1&&pointers.size===1&&activeVortex>=0){
+  touchHeld+=dt;const i=activeVortex+2,sign=Math.sign(vortices[i])||1;
+  if(touchHeld>.18){vortices[i]=sign*Math.min(2.2,Math.abs(vortices[i])+dt*.75);shiftFlow(sign*dt*.30)}
+ }
+}
 function point(e){const r=art.getBoundingClientRect();return [(e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height]}
 function pair(){const [a,b]=[...pointers.values()];return {dist:Math.hypot((a[0]-b[0])*innerWidth,(a[1]-b[1])*innerHeight),angle:Math.atan2((a[1]-b[1])*innerHeight,(a[0]-b[0])*innerWidth)}}
-art.onpointerdown=e=>{art.setPointerCapture(e.pointerId);let p=point(e);pointers.set(e.pointerId,p);state.focus=p;state.energy=1.45;state.touchAge=0;if(state.mode===2)particleImpulse(p);playTone(p[0],p[1]);if(pointers.size===2)gesture=pair();draw(0)};
-art.onpointermove=e=>{if(!pointers.has(e.pointerId))return;const p=point(e),old=pointers.get(e.pointerId);pointers.set(e.pointerId,p);state.focus=p;state.energy=Math.min(1.6,1.15+Math.hypot(p[0]-old[0],p[1]-old[1])*16);state.touchAge=Math.min(state.touchAge,.16);if(pointers.size===2){const g=pair();if(gesture&&gesture.dist>2){state.zoom=clamp(state.zoom*g.dist/gesture.dist,.3,12);let delta=g.angle-gesture.angle;state.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))}gesture=g}else if(pointers.size===1&&state.mode!==2){state.pan[0]=clamp(state.pan[0]-(p[0]-old[0])*1.4/state.zoom,-10,10);state.pan[1]=clamp(state.pan[1]-(p[1]-old[1])*1.4/state.zoom,-10,10)}if(performance.now()-lastTone>180){playTone(p[0],p[1]);lastTone=performance.now()}draw(0)};
-function release(e){pointers.delete(e.pointerId);gesture=pointers.size===2?pair():null}art.onpointerup=release;art.onpointercancel=release;art.onlostpointercapture=release;
+art.onpointerdown=e=>{art.setPointerCapture(e.pointerId);let p=point(e);pointers.set(e.pointerId,p);state.focus=p;state.energy=1.45;state.touchAge=0;if(pointers.size===1){if(state.mode===2)particleImpulse(p);else sculptStart(p)}playTone(p[0],p[1]);if(pointers.size===2)gesture=pair();draw(0)};
+art.onpointermove=e=>{if(!pointers.has(e.pointerId))return;const p=point(e),old=pointers.get(e.pointerId);pointers.set(e.pointerId,p);state.focus=p;state.energy=Math.min(1.6,1.15+Math.hypot(p[0]-old[0],p[1]-old[1])*16);state.touchAge=Math.min(state.touchAge,.16);if(pointers.size===2){const g=pair();if(gesture&&gesture.dist>2){state.zoom=clamp(state.zoom*g.dist/gesture.dist,.3,12);let delta=g.angle-gesture.angle;state.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))}gesture=g}else if(pointers.size===1&&state.mode!==2){state.pan[0]=clamp(state.pan[0]-(p[0]-old[0])*1.4/state.zoom,-10,10);state.pan[1]=clamp(state.pan[1]-(p[1]-old[1])*1.4/state.zoom,-10,10);sculptDrag(p,old)}if(performance.now()-lastTone>180){playTone(p[0],p[1]);lastTone=performance.now()}draw(0)};
+function release(e){pointers.delete(e.pointerId);gesture=pointers.size===2?pair():null;if(!pointers.size){activeVortex=-1;lastStamp=null;touchHeld=0}}art.onpointerup=release;art.onpointercancel=release;art.onlostpointercapture=release;
 art.addEventListener('wheel',e=>{e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-e.deltaY*.001),.3,12);draw(0)},{passive:false});
-art.onkeydown=e=>{const moves={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]};if(moves[e.key]){e.preventDefault();state.pan[0]+=moves[e.key][0];state.pan[1]+=moves[e.key][1];state.focus=[clamp(state.focus[0]+moves[e.key][0],0,1),clamp(state.focus[1]+moves[e.key][1],0,1)];state.energy=1.45;state.touchAge=0;draw(0)}else if(['+','=','-'].includes(e.key)){e.preventDefault();state.zoom=clamp(state.zoom*(e.key==='-'?.85:1.18),.3,12);draw(0)}};
+art.onkeydown=e=>{const moves={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]};if(moves[e.key]){e.preventDefault();state.pan[0]+=moves[e.key][0];state.pan[1]+=moves[e.key][1];state.focus=[clamp(state.focus[0]+moves[e.key][0],0,1),clamp(state.focus[1]+moves[e.key][1],0,1)];state.energy=1.45;state.touchAge=0;sculptStart(state.focus);draw(0)}else if(['+','=','-'].includes(e.key)){e.preventDefault();state.zoom=clamp(state.zoom*(e.key==='-'?.85:1.18),.3,12);draw(0)}};
 function particleTarget(focus){
  const w=stars.width,h=stars.height,m=Math.min(w,h),mag=m*state.zoom*(1+bands[0]*.16*state.intensity);
  const fx=(focus[0]-.5)*w/mag,fy=(focus[1]-.5)*h/mag,cs=Math.cos(state.angle),sn=Math.sin(state.angle);
@@ -98,8 +157,8 @@ function drawCPU(dt){
  const vw=stars.width,vh=stars.height,limit=state.quality==='high'?320:state.quality==='low'?150:230,ratio=limit/Math.min(vw,vh);
  const w=Math.max(1,Math.floor(vw*ratio)),h=Math.max(1,Math.floor(vh*ratio)),m=Math.min(w,h);
  if(cpuCanvas.width!==w||cpuCanvas.height!==h){cpuCanvas.width=w;cpuCanvas.height=h}
- const image=cpu.createImageData(w,h),pixels=image.data,t=state.time,phase=state.seed*.012+t*.045;
- const cr=-.745+.07*Math.sin(phase)+bands[1]*.055,ci=.13+.072*Math.cos(phase*1.2)+bands[0]*.035;
+ const image=cpu.createImageData(w,h),pixels=image.data,t=state.time,phase=state.seed*.012+t*.012;
+ const cr=-.745+.055*Math.sin(phase)+bands[1]*.055+shape[0],ci=.13+.055*Math.cos(phase*1.2)+bands[0]*state.intensity*.035+shape[1];
  const ang=state.angle+t*.035,cs=Math.cos(ang),sn=Math.sin(ang),fx=(state.focus[0]-.5)*w/m,fy=(state.focus[1]-.5)*h/m;
  const pal=[[.03,.36,.46],[.1,.25,.55],[.28,.05,.49],[0,.13,.29]][state.palette];
  let o=0;
@@ -113,8 +172,14 @@ function drawCPU(dt){
      v=iter*.037+phase*.08+bands[2]*.16;
      const glow=Math.exp(-trap*18);amp=iter<65?(.09+.82*Math.pow(Math.min(iter/36,1),.72))*(.45+.55*glow)+glow*.13:glow*.21;
    }else{
-     for(let k=1;k<=4;k++){const mult=.57/k,xx=qx+mult*Math.sin(qy*k*3+t*.2*k+phase),yy=qy+mult*Math.cos(qx*k*3-t*.2*(k+.15)+phase);qx=.985*xx+.17*yy;qy=-.17*xx+.985*yy}
-     const wave=Math.sin(qx*5+qy*3+t*.2)+Math.sin(Math.hypot(qx,qy)*9-t*.4);
+     for(let i=0;i<16;i+=4){
+      if(!vortices[i+2])continue;
+      const dx=qx-vortices[i],dy=qy-vortices[i+1],r=Math.max(.04,vortices[i+3]),strength=vortices[i+2]/(1+(dx*dx+dy*dy)/(r*r));
+      qx-=dy*strength;qy+=dx*strength;
+     }
+     const wv=.2+t*.12+flow,a=state.seed*.013;
+     for(let k=1;k<=4;k++){const mult=.57/k,xx=qx+mult*Math.sin(qy*k*3+wv*k+a),yy=qy+mult*Math.cos(qx*k*3-wv*(k+.15)+a);qx=.985*xx+.17*yy;qy=-.17*xx+.985*yy}
+     const wave=Math.sin(qx*5+qy*3+wv)+Math.sin(Math.hypot(qx,qy)*9-wv*2);
      const veins=Math.pow(.5+.5*Math.cos(wave*4+t*.2),9);v=wave*.14+phase*.08+bands[2]*.18;amp=.2+.8*veins;
    }
    const ring=(Math.exp(-Math.pow((d-state.touchAge*.65-.02)*24,2))*.68+Math.exp(-d2*26)*.20)*state.energy;
@@ -123,18 +188,18 @@ function drawCPU(dt){
  }
  cpu.putImageData(image,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(cpuCanvas,0,0,vw,vh);
 }
-function draw(dt){if(program){gl.useProgram(program);const values={t:state.time,seed:state.seed,zoom:state.zoom,angle:state.angle,energy:state.energy,touchAge:state.touchAge,intensity:state.intensity,bass:bands[0],mid:bands[1],treble:bands[2]};for(const [k,v]of Object.entries(values))gl.uniform1f(uniforms[k],v);gl.uniform2f(uniforms.res,art.width,art.height);gl.uniform2fv(uniforms.pan,state.pan);gl.uniform2fv(uniforms.focus,state.focus);gl.uniform1i(uniforms.mode,state.mode);gl.uniform1i(uniforms.palette,state.palette);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(state.mode===2)drawParticles(dt);else if(!program)drawCPU(dt)}
+function draw(dt){if(program){gl.useProgram(program);const values={t:state.time,seed:state.seed,zoom:state.zoom,angle:state.angle,energy:state.energy,touchAge:state.touchAge,intensity:state.intensity,bass:bands[0],mid:bands[1],treble:bands[2]};for(const [k,v]of Object.entries(values))gl.uniform1f(uniforms[k],v);gl.uniform2f(uniforms.res,art.width,art.height);gl.uniform2fv(uniforms.pan,state.pan);gl.uniform2fv(uniforms.focus,state.focus);gl.uniform2fv(uniforms.shape,shape);gl.uniform1f(uniforms.flow,flow);gl.uniform4fv(uniforms['vortices[0]'],vortices);gl.uniform1i(uniforms.mode,state.mode);gl.uniform1i(uniforms.palette,state.palette);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(state.mode===2)drawParticles(dt);else if(!program)drawCPU(dt)}
 let last=performance.now(),frames=0,windowStart=last,qualityStreak=0;
-function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;if(!state.paused){state.time+=dt*state.speed;state.touchAge=Math.min(2,state.touchAge+dt);state.energy*=Math.exp(-dt*2.6);if(pointers.size){state.energy=Math.max(state.energy,.92);if(state.touchAge>.65)state.touchAge=.10;}audioFrame();draw(dt*state.speed)}frames++;if(now-windowStart>2200){let fps=frames*1000/(now-windowStart);$('fps').textContent=state.paused?'— FPS':Math.round(fps)+' FPS';if(!state.paused&&state.quality==='auto'){if(fps<34&&scale>.45){scale=Math.max(.45,scale-.13);resize();qualityStreak=0}else if(fps>55&&scale<1){if(++qualityStreak>=3){scale=Math.min(1,scale+.08);resize();qualityStreak=0}}else qualityStreak=0}frames=0;windowStart=now}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;if(!state.paused){state.time+=dt*state.speed;state.touchAge=Math.min(2,state.touchAge+dt);state.energy*=Math.exp(-dt*2.6);if(pointers.size){state.energy=Math.max(state.energy,.92);if(state.touchAge>.65)state.touchAge=.10;}sculptFrame(dt);audioFrame();draw(dt*state.speed)}frames++;if(now-windowStart>2200){let fps=frames*1000/(now-windowStart);$('fps').textContent=state.paused?'— FPS':Math.round(fps)+' FPS';if(!state.paused&&state.quality==='auto'){if(fps<34&&scale>.45){scale=Math.max(.45,scale-.13);resize();qualityStreak=0}else if(fps>55&&scale<1){if(++qualityStreak>=3){scale=Math.min(1,scale+.08);resize();qualityStreak=0}}else qualityStreak=0}frames=0;windowStart=now}}
 $('pause').onclick=()=>{state.paused=!state.paused;pauseUI()};function pauseUI(){$('pause').textContent=state.paused?'▶':'Ⅱ';$('pause').setAttribute('aria-label',state.paused?'Resume animation':'Pause animation');audioStatus()}
 for(const k of ['intensity','speed','palette','quality'])$(k).oninput=()=>{state[k]=k==='quality'?$(k).value:Number($(k).value);if(k==='quality')resize();draw(0)};
-$('reset').onclick=()=>{Object.assign(state,{zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0});initParticles();draw(0)};
-function regenerate(){state.seed=Math.random()*1000;state.energy=1.15;state.touchAge=0;initParticles();draw(0);notice('A new universe is born.')}
+$('reset').onclick=()=>{Object.assign(state,{zoom:1,angle:0,pan:[0,0],focus:[.5,.5],energy:0,touchAge:0});clearSculpt();initParticles();draw(0)};
+function regenerate(){state.seed=Math.random()*1000;state.energy=1.15;state.touchAge=0;clearSculpt();initParticles();draw(0);notice('A new universe is born.')}
 $('mutate').onclick=regenerate;$('topSeed').onclick=regenerate;
 $('capture').onclick=()=>{const snap=document.createElement('canvas');snap.width=art.width;snap.height=art.height;const c=snap.getContext('2d');c.fillStyle='#080b11';c.fillRect(0,0,snap.width,snap.height);if(program)c.drawImage(art,0,0);if(state.mode===2||!program)c.drawImage(stars,0,0);snap.toBlob(blob=>{if(!blob){notice('Unable to save this image.');return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='aether-'+Math.round(state.seed*1000)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)},'image/png')};
-$('share').onclick=async()=>{const u=new URL(location.href);u.search='';for(const k of ['mode','palette','seed','zoom','angle','intensity','speed'])u.searchParams.set(k,Number(state[k].toFixed(5)));u.searchParams.set('x',state.pan[0].toFixed(5));u.searchParams.set('y',state.pan[1].toFixed(5));try{await navigator.clipboard.writeText(u.href);notice('Universe link copied.')}catch{prompt('Copy your universe link:',u.href)}};
-function setControlsVisible(visible){$('panel').hidden=!visible;$('show').hidden=visible;$('hide').setAttribute('aria-expanded',String(visible));$('hide').setAttribute('aria-label',visible?'Hide controls':'Show controls');$('hide').title=visible?'Hide controls':'Show controls';$('hide').textContent=visible?'◫':'▣'}
-$('hide').onclick=()=>setControlsVisible($('panel').hidden);$('show').onclick=()=>setControlsVisible(true);$('help').onclick=()=>$('guide').showModal();$('closeHelp').onclick=()=>$('guide').close();
+$('share').onclick=async()=>{const u=new URL(location.href);u.search='';for(const k of ['mode','palette','seed','zoom','angle','intensity','speed'])u.searchParams.set(k,Number(state[k].toFixed(5)));u.searchParams.set('x',state.pan[0].toFixed(5));u.searchParams.set('y',state.pan[1].toFixed(5));if(state.mode===0){u.searchParams.set('shapeX',shapeTarget[0].toFixed(5));u.searchParams.set('shapeY',shapeTarget[1].toFixed(5))}if(state.mode===1){u.searchParams.set('flow',flow.toFixed(5));u.searchParams.set('vortices',Array.from(vortices,v=>v.toFixed(4)).join(','))}try{await navigator.clipboard.writeText(u.href);notice('Universe link copied.')}catch{prompt('Copy your universe link:',u.href)}};
+function setControlsVisible(visible){$('panel').hidden=!visible;$('show').hidden=visible;$('show').setAttribute('aria-expanded',String(visible));(visible?$('hide'):$('show')).focus()}
+$('hide').onclick=()=>setControlsVisible(false);$('show').onclick=()=>setControlsVisible(true);$('help').onclick=()=>$('guide').showModal();$('closeHelp').onclick=()=>$('guide').close();
 art.addEventListener('webglcontextlost',e=>{e.preventDefault();notice('Graphics context lost · using compatibility rendering.');program=null;selectMode(state.mode)});
 addEventListener('pagehide',()=>{stopMic();if(audioContext)audioContext.suspend()});
 initParticles();selectMode(state.mode);resize();pauseUI();requestAnimationFrame(frame);
