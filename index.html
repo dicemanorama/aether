@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080b11"><meta name="description" content="Aether — an interactive universe of mathematics, sound and light.">
-<title>Aether · That SI Guy</title><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=5">
+<title>Aether · That SI Guy</title><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main id="universe" aria-label="Interactive generative art">
 <canvas id="art" aria-label="Interactive universe. Drag to sculpt or enable Pan. Two fingers pan, pinch and rotate. Keyboard arrow keys pan." tabindex="0"></canvas>
 <canvas id="stars" aria-hidden="true" hidden></canvas>
 <div class="vignette"></div>
-<header><div class="brand"><span class="mark">✳︎</span><div><h1>AETHER<span>.</span></h1><p>MATHEMATICS · SOUND · LIGHT</p></div></div><div class="top-actions"><button id="topSeed" class="seed-action" title="Regenerate universe" aria-label="Regenerate seed"><span aria-hidden="true">↻</span><span class="seed-label">Seed</span></button><button id="help" aria-label="Help">?</button></div></header>
+<header><div class="brand"><span class="mark">✳︎</span><div><h1>AETHER<span>.</span></h1><p>MATHEMATICS · SOUND · LIGHT</p></div></div><div class="top-actions"><button id="topSeed" class="seed-action" title="Regenerate universe" aria-label="Regenerate seed"><span aria-hidden="true">↻</span><span class="seed-label">Seed</span></button><button id="pause" aria-label="Pause animation" title="Pause animation">Ⅱ</button><button id="help" aria-label="Help">?</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="panel" aria-label="Visual controls">
 <button id="hide" class="drawer-toggle" aria-controls="panel">Hide Controls <span aria-hidden="true">⌄</span></button>
-<div class="modeinfo"><div><div class="eyebrow"><span class="live-dot"></span> <span id="status">AMBIENT</span> <span class="sep">/</span> <span id="fps">-- FPS</span></div><h2 id="modeTitle">Fractalverse</h2><p id="modeDesc">Sculpt infinite geometry with your fingertips.</p></div><div class="view-actions"><button id="panMode" aria-pressed="false" title="Pan without sculpting">✥ Pan</button><button id="pause" aria-label="Pause animation" title="Pause animation">Ⅱ</button></div></div>
+<div class="modeinfo"><div><div class="eyebrow"><span class="live-dot"></span> <span id="status">AMBIENT</span> <span class="sep">/</span> <span id="fps">-- FPS</span></div><h2 id="modeTitle">Fractalverse</h2><p id="modeDesc">Sculpt infinite geometry with your fingertips.</p></div><div class="view-actions"><button id="panMode" aria-pressed="false" title="Pan without sculpting">✥ Pan</button></div></div>
 <nav id="modes" aria-label="Visual modes">
 <button data-mode="0" aria-pressed="true"><span>◈</span> Fractal</button><button data-mode="1" aria-pressed="false"><span>≋</span> Liquid</button><button data-mode="2" aria-pressed="false"><span>✧</span> Gravity</button>
 </nav>
@@ -25,5 +25,5 @@
 </section>
 <button id="show" aria-controls="panel" aria-expanded="false" hidden>Show Controls <span aria-hidden="true">⌃</span></button>
 <dialog id="guide"><h2>Welcome to Aether.</h2><p>There is no right way to explore.</p><ul><li>Tap to reshape Fractal or stamp a vortex into Liquid. Hold to evolve the shape or strengthen the current; drag to sculpt and swirl. Changes persist until Seed or Reset view. Gravity responds with particle motion.</li><li>Tap Pan to move the artwork with one finger without changing its shape. Two fingers translate, pinch and rotate together. Scroll or use + / − to zoom. Arrow keys pan.</li><li>Enable Mic to react to surrounding sounds, or load a music file.</li><li>Enable Touch to play soft synthesized notes as you explore.</li><li>Seed creates a new variation. Share copies its settings. Save captures the current artwork with an Aether / That SI Guy watermark.</li></ul><p>Audio is processed locally. Nothing is recorded or uploaded. Animations may be intense; pause or lower Motion at any time.</p><button id="closeHelp">Enter the universe</button></dialog>
-</main><script src="app.js?v=5" defer></script>
+</main><script src="app.js?v=6" defer></script>
 </body></html>

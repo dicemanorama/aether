@@ -7,4 +7,8 @@
 .drawer-toggle:hover,.drawer-toggle:focus-visible{color:var(--teal)}.drawer-toggle span,#show span{font-size:18px;line-height:1;color:var(--teal)}
 #show{min-height:44px;padding:10px 20px;border-color:#72ead955;font-size:13px;font-weight:650;display:flex;align-items:center;gap:9px}
 
-.view-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.view-actions #panMode{white-space:nowrap;min-height:44px;padding:7px 10px;font-size:12px;font-weight:650}.view-actions #pause{min-height:44px;min-width:44px}.panning{cursor:grab}.panning:active{cursor:grabbing}
+.view-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.view-actions #panMode{white-space:nowrap;min-height:44px;padding:7px 10px;font-size:12px;font-weight:650}.panning{cursor:grab}.panning:active{cursor:grabbing}
+
+/* Always-accessible playback control, including compact mobile headers. */
+.top-actions #pause{width:44px;height:44px;min-width:44px;font-size:21px;padding:4px}
+@media(max-width:420px){header{gap:6px}.top-actions{gap:5px;flex-shrink:0}.top-actions .seed-action{width:44px;padding:0}.seed-label{display:none}.brand{gap:6px}.brand .mark{font-size:30px}.brand h1{font-size:19px;letter-spacing:.17em}.brand p{font-size:7px;letter-spacing:.06em}}
