@@ -21,7 +21,7 @@ Create a public repository named aether, push these files to its main branch, th
 - PNG captures and URL-based parameter sharing (not a frozen simulation state).
 - Offline PWA shell after the first successful load; audio files are never cached by the app.
 
-Microphone audio is analyzed in memory and not recorded, transmitted, or played back. No backend or analytics. Audio file selection stays local. Browser support varies; Gravity mode is available if WebGL is unavailable. Touch tones are synthesized locally.
+Microphone audio is analyzed in memory and not recorded, transmitted, or played back. No backend or analytics. Audio file selection stays local. Browser support varies; All three modes remain available via lower-resolution compatibility rendering if WebGL is unavailable. Touch tones are synthesized locally.
 
 ## Contributing
 
